@@ -1,0 +1,6 @@
+# 离线/轻量依赖：只跑 CLI + 测试（哈希向量 + 假模型），不需要 Ollama、不需要 streamlit
+# 安装：pip install -r requirements-offline.txt
+
+chromadb>=1.0,<2.0
+rank-bm25>=0.2.2
+pytest>=7.4
