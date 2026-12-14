@@ -21,9 +21,15 @@ _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
 class EmbeddingBackend(ABC):
     name: str = "base"
     dim: int = 0
-    # 该后端下"相关/不相关"的分界参考值：真实语义模型相似度更高，哈希特征模型更低。
-    # 只作为默认值，可用 RAG_MIN_SIM 覆盖。
+    # 该后端下"相关/不相关"的默认分界值，可用环境变量覆盖。
+    # 真实语义模型（bge-m3）相关句相似度很高、但背景噪声也高；
+    # 特征哈希只看词面重叠，相关句相似度低。两者必须用不同阈值。
     default_min_similarity: float = 0.30
+
+        default_lexical_coverage: float = 0.15
+    default_relative_ratio: float = 0.75
+    # 是否允许"BM25 分数高"替代"命中多个实词"（哈希后端需要，语义后端不需要）
+    allow_lexical_bm25_rescue: bool = True
 
     @abstractmethod
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
@@ -45,6 +51,13 @@ class OllamaEmbeddings(EmbeddingBackend):
 
     name = "ollama"
     default_min_similarity = 0.30
+
+    # 在 tests/eval_set.json 上用 bge-m3 实测：库内问题 top1 相似度 0.57~0.79，
+    # 库外问题 0.43~0.55，所以语义阈值取 0.58；相对阈值收紧到 0.90，避免带出 4~5 个陪跑文档。
+    default_min_similarity = 0.58
+    default_lexical_coverage = 0.30
+    default_relative_ratio = 0.90
+    allow_lexical_bm25_rescue = False
 
     def __init__(self, model: str, dim: int, base_url: str = "http://127.0.0.1:11434", batch_size: int = 32):
         try:
@@ -121,6 +134,10 @@ class HashEmbeddings(EmbeddingBackend):
     # 特征哈希只看词面重叠，相关句相似度普遍低于语义模型；
     # 0.24 是在 tests/eval_set.json 上标定的：再低会把"助学贷款"误放行，再高会漏"图书馆借书"。
     default_min_similarity = 0.24
+
+    default_lexical_coverage = 0.15
+    default_relative_ratio = 0.75
+    allow_lexical_bm25_rescue = True
 
     def __init__(self, dim: int = 1024):
         self.dim = dim
