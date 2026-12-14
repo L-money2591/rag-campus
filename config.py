@@ -71,7 +71,8 @@ class Settings:
     # None 表示交给 embedding 后端决定（语义模型 0.30 / 哈希特征 0.18）
     min_similarity: float | None = field(default_factory=lambda: _env_float("RAG_MIN_SIM", None))
     # 相对阈值：低于"最高分 × ratio"的候选丢掉，避免一条高分带一堆噪声
-    relative_score_ratio: float = field(default_factory=lambda: _env_float("RAG_REL_RATIO", 0.75))
+    # None 表示交给 embedding 后端决定（bge-m3 0.90 / 哈希 0.75）
+    relative_score_ratio: float | None = field(default_factory=lambda: _env_float("RAG_REL_RATIO", None))
 
     # ---------- 对话 ----------
     max_history_turns: int = field(default_factory=lambda: _env_int("RAG_MAX_HISTORY_TURNS", 3))
