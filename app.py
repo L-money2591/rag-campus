@@ -56,8 +56,8 @@ def get_service(offline: bool) -> RAGService:
     if service.store.count() == 0:
         try:
             service.sync()
-        except RAGError:
-            pass
+        except Exception as exc:  # 不静默失败：把原因挂到服务上，侧边栏展示
+            service.startup_error = str(exc)
     return service
 
 
@@ -77,6 +77,15 @@ def reset_conversation(service: RAGService) -> None:
 def render_sidebar(service: RAGService) -> None:
     with st.sidebar:
         st.header("📁 知识库管理")
+        
+        health = service.health()
+        if not health.ok:
+            st.error(
+                "后端未就绪，问答会不可用：\n\n"
+                + "\n".join(f"- {d}" for d in health.details)
+            )
+        elif getattr(service, "startup_error", None):
+            st.error(f"知识库初始化失败：{service.startup_error}")
 
         stats = service.stats()
         col1, col2 = st.columns(2)
@@ -152,7 +161,8 @@ def render_sidebar(service: RAGService) -> None:
             st.caption(f"检索：vector top{settings.top_k_vector} + bm25 top{settings.top_k_bm25} → 融合 top{settings.top_k_final}")
             st.caption(
                 f"相似度阈值：{service.retriever.min_similarity:.2f}"
-                f"（相对阈值 {settings.relative_score_ratio}）"
+                f"（相对阈值 {service.retriever.relative_ratio}）"
+            )
             )
 
 
