@@ -67,7 +67,17 @@ class HybridRetriever:
             )
         )
         self.rrf_k = rrf_k or settings.rrf_k
-        self.relative_ratio = settings.relative_score_ratio if relative_ratio is None else relative_ratio
+        self.relative_ratio = (
+            relative_ratio
+            if relative_ratio is not None
+            else (
+                settings.relative_score_ratio
+                if settings.relative_score_ratio is not None
+                else getattr(embedding, "default_relative_ratio", 0.75)
+            )
+        )
+        self.lexical_min_coverage = getattr(embedding, "default_lexical_coverage", 0.15)
+        self.allow_bm25_rescue = getattr(embedding, "allow_lexical_bm25_rescue", True)
         self.vector_weight = vector_weight
         self.bm25_weight = bm25_weight
 
@@ -77,8 +87,7 @@ class HybridRetriever:
         self._bm25_ids: list[str] = []
         self._version = -1
         self._query_tokens: set[str] = set()
-        self.lexical_min_coverage = 0.15
-        # BM25 绝对分数强到"可以只靠一个词命中就放行"的门槛。
+        # BM25 绝对分数强到"可以只靠一个词命中就放行"的门槛（仅哈希后端启用）。
         # 注意：BM25 分数会随语料规模变化，换成大语料需要重新标定（tests/calibrate.py）。
         self.bm25_min_score = 1.5
         self.last_debug: dict = {}
@@ -207,7 +216,8 @@ class HybridRetriever:
             # 只命中一个通用词（如"申请"）且分数很弱的不算，避免"助学贷款"被强行回答；
             # "图书超期怎么收费"这种只共用"图书"一个词、但 BM25 很强的会被放行。
             passes_lexical = coverage >= self.lexical_min_coverage and (
-                matched >= 2 or bm25 >= self.bm25_min_score
+                matched >= 2
+                or (self.allow_bm25_rescue and bm25 >= self.bm25_min_score)
             )
             if passes_vector or passes_lexical:
                 candidates_after_gate.append(chunk_id)
